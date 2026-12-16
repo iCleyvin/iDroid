@@ -5,10 +5,17 @@ package dev.idroid.panel;
 final class PhoneDisplay {
     static final String PREFS = "phone-display", WIDTH = "points", SCALE = "scale";
     static final String PIXEL_PERFECT = "pixel-perfect";
+    /**
+     * A wide panel, "WxH" in points ("" for none), and its pixels per point (2 or 3): for a host
+     * screen that is landscape and cannot be turned (a handheld's, a television's). iOS gets a
+     * screen of that shape and stays upright in it (identity::configure_display).
+     */
+    static final String WIDE = "wide", WIDE_SCALE = "wide-scale";
     static final int AUTO = -1;
     static final int[] WIDTHS = {320, 346, 390, 406, 460, 520};
     private final int shortSide, longSide;
     final int points, quality, scale, width, height;
+    final boolean wide;
 
     PhoneDisplay(int requested, int quality) {
         this(requested, quality, false);
@@ -21,6 +28,7 @@ final class PhoneDisplay {
     PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide) {
         this.shortSide = shortSide;
         this.longSide = longSide;
+        wide = false;
         int valid = 390;
         for (int w : WIDTHS) if (w == requested) valid = w;
         points = valid;
@@ -33,6 +41,38 @@ final class PhoneDisplay {
         float ratio = shortSide > 0 ? (float) longSide / shortSide : 0;
         if (ratio < 844f / 390 || ratio > 21f / 9) ratio = 844f / 390;
         height = 2 * Math.round(points * ratio / 2) * scale;
+    }
+
+    private PhoneDisplay(int widePoints, int highPoints, int scale) {
+        shortSide = longSide = 0;
+        wide = true;
+        points = widePoints;
+        quality = this.scale = scale;
+        width = widePoints * scale;
+        height = highPoints * scale;
+    }
+
+    /** The wide panel the saved choice ("WxH" in points) names at this scale, or null for none or a bad one. */
+    static PhoneDisplay wide(String points, int scale) {
+        if (points == null) return null;
+        int x = points.indexOf('x');
+        if (x <= 0) return null;
+        try {
+            return wide(Integer.parseInt(points.substring(0, x)), Integer.parseInt(points.substring(x + 1)), scale);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** The wide panel that fills a host window of this size, within what ikernel takes. */
+    static PhoneDisplay wide(int w, int h, int scale) {
+        if (w <= h || scale < 2 || scale > 3) return null;  // iOS lays nothing out at 1x
+        // Even points, and a host smaller or larger than iOS lays out for keeps its shape.
+        float fit = Math.max(Math.max(480f / w, 320f / h), 1f);
+        if (w * fit > 1024 || h * fit > 600) fit = Math.min(1024f / w, 600f / h);
+        int pw = 2 * Math.round(w * fit / 2), ph = 2 * Math.round(h * fit / 2);
+        if (pw < 480 || pw > 1024 || ph < 320 || ph > 600 || pw <= ph) return null;
+        return new PhoneDisplay(pw, ph, scale);
     }
 
     String spec() { return mode() + "@" + scale; }
@@ -49,6 +89,18 @@ final class PhoneDisplay {
         if (i < 0 && args.contains("--panel")) return null;
         if (i < 0) return standard() ? null : this;
         if (i + 1 < args.size()) {
+            String spec = args.get(i + 1);
+            int at = spec.lastIndexOf('@'), x = spec.indexOf('x');
+            if (at > x && x > 0) {
+                try {
+                    int s = Integer.parseInt(spec.substring(at + 1));
+                    PhoneDisplay candidate = s < 2 ? null : wide(Integer.parseInt(spec.substring(0, x)) / s,
+                            Integer.parseInt(spec.substring(x + 1, at)) / s, s);
+                    if (candidate != null && candidate.spec().equals(spec)) return candidate;
+                } catch (NumberFormatException e) {
+                    // not a wide panel: one of the phone's below, or none
+                }
+            }
             for (int w : WIDTHS) for (int s = 2; s <= 3; s++) {
                 PhoneDisplay candidate = new PhoneDisplay(w, s);
                 if (candidate.spec().equals(args.get(i + 1))) return candidate;
@@ -68,6 +120,6 @@ final class PhoneDisplay {
         return cache.delete() || !cache.exists();
     }
 
-    boolean standard() { return width == 1170 && height == 2532; }
+    boolean standard() { return !wide && width == 1170 && height == 2532; }
     String mode() { return width + "x" + height; }
 }

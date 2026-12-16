@@ -1671,11 +1671,20 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
      * in mm of this screen. 5 mm of it are within the safe areas iOS keeps clear of controls
      * (the Home indicator's, the status bar's) on any phone's screen.
      */
+    private boolean widePanel() {
+        SharedPreferences prefs = phoneDisplayPrefs;
+        return prefs != null && PhoneDisplay.wide(prefs.getString(PhoneDisplay.WIDE, ""),
+                prefs.getInt(PhoneDisplay.WIDE_SCALE, 2)) != null;
+    }
+
     private float atRim(float py) {
         if (mac) return py;
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
         float dpi = m.ydpi >= 100 && m.ydpi <= 1000 ? m.ydpi : m.densityDpi;  // some report no ydpi
         float band = RIM_MM / 25.4f * dpi;
+        // A wide panel's host may be a small screen streamed from a denser panel, whose ydpi
+        // says nothing of the glass the finger is on: there the band took the Dock with it.
+        if (widePanel()) band = Math.min(band, getHeight() / 16f);
         synchronized (lock) {
             if (nativeSizeLayout) {
                 return PhoneDisplay.snapToHostRim(py, getHeight(), screen.top, screen.bottom, band);

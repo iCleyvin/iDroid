@@ -72,6 +72,21 @@ bool configure_display(const char* spec) {
   // PhoneDisplay rounds to even points from the stock aspect through 21:9.
   unsigned w, h, scale;
   if (sscanf(spec, "%4ux%4u@%1u", &w, &h, &scale) != 3) return false;
+  // A wide panel (PhoneDisplay.wide): the host's screen is landscape and cannot be turned (a
+  // handheld's, a television's), so iOS is given a screen of that shape and stays upright in
+  // it, rather than a portrait phone lying on its side. In points it is no smaller than a
+  // small phone held sideways (568x320), which every app lays out for.
+  if (scale >= 2 && scale <= 3 && w > h && w % (2 * scale) == 0 && h % (2 * scale) == 0 &&
+      w / scale >= 480 && w / scale <= 1024 && h / scale >= 320 && h / scale <= 600) {
+    char mode[32];
+    snprintf(mode, sizeof mode, "%ux%u@%u", w, h, scale);
+    if (strcmp(spec, mode)) return false;
+    g_id.panel_width = w;
+    g_id.panel_height = h;
+    g_id.panel_ppi = 163 * scale;
+    g_scale = scale;
+    return true;
+  }
   for (unsigned points : {320u, 346u, 390u, 406u, 460u, 520u}) {
     if ((scale == 2 || scale == 3) && w == points * scale && h % (2 * scale) == 0 &&
         h >= 2 * ((points * 422 + 195) / 390) * scale && h <= 2 * ((points * 7 + 3) / 6) * scale) {

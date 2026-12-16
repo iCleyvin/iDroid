@@ -146,6 +146,9 @@ enum Device {
 
     /** Resolve the same physical panel for the settings preview and both guest renderers. */
     static PhoneDisplay phoneDisplay(Context c, int points, int quality) {
+        android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
+        PhoneDisplay wide = PhoneDisplay.wide(prefs.getString(PhoneDisplay.WIDE, ""), prefs.getInt(PhoneDisplay.WIDE_SCALE, 2));
+        if (wide != null) return wide;
         android.hardware.display.DisplayManager dm = c.getSystemService(android.hardware.display.DisplayManager.class);
         android.view.Display d = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
         android.view.Display.Mode mode = d == null ? null : d.getMode();

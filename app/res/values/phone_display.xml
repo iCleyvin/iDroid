@@ -10,4 +10,8 @@
     <string name="phone_points">%1$d pt wide · fewer points enlarge the interface</string>
     <string name="phone_next_boot">Saved. Force stop iDroid in Android app settings and reopen it to apply. Default is 390 pt at 3×.</string>
     <string name="phone_quality_auto">Auto · 2× with Android Battery Saver at boot, otherwise 3×</string>
+    <string name="phone_wide">Wide screen</string>
+    <string name="phone_wide_detail">For a screen that is landscape and cannot be turned (a handheld, a television): iOS gets a screen of this window\'s shape and stays upright in it, instead of a portrait iPhone lying on its side.</string>
+    <string name="phone_wide_on">%1$d × %2$d points</string>
+    <string name="phone_wide_portrait">Turn this window to landscape first.</string>
 </resources>

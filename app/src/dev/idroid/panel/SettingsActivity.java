@@ -408,6 +408,29 @@ public final class SettingsActivity extends Activity {
                     v -> chooseDisplay(prefs, display, false));
             // The default is worth knowing only while these still are; a choice just made says what it takes.
             ui.footer(screen, hint != null ? hint : getString(R.string.display_next_boot));
+            // A wide panel takes this window's shape, in points a point a pixel of the host's:
+            // the size iOS's text is meant to be read at on a screen of a handheld's density.
+            ui.switchRow(group(null), getString(R.string.phone_wide),
+                    display.wide ? getString(R.string.phone_wide_on, display.points, display.height / display.scale)
+                            : getString(R.string.phone_wide_detail),
+                    display.wide,
+                    (button, checked) -> {
+                        android.view.View decor = getWindow().getDecorView();
+                        android.graphics.Rect window = new android.graphics.Rect(0, 0, decor.getWidth(), decor.getHeight());
+                        float density = getResources().getDisplayMetrics().density;
+                        // No smaller than density-independent pixels: a dense panel is not 2000 points wide.
+                        float px = Math.max(1f, Math.min(density, window.height() / 480f));
+                        PhoneDisplay wide = checked ? PhoneDisplay.wide(Math.round(window.width() / px),
+                                Math.round(window.height() / px), 2) : null;
+                        if (checked && wide == null) {
+                            hint = getString(R.string.phone_wide_portrait);
+                        } else {
+                            prefs.edit().putString(PhoneDisplay.WIDE, wide == null ? ""
+                                    : wide.points + "x" + wide.height / wide.scale).apply();
+                            hint = getString(R.string.phone_next_boot);
+                        }
+                        render();
+                    });
             ui.switchRow(group(null), getString(R.string.phone_pixel_perfect),
                     getString(R.string.phone_pixel_perfect_detail),
                     prefs.getBoolean(PhoneDisplay.PIXEL_PERFECT, false),

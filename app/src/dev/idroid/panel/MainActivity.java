@@ -625,11 +625,21 @@ public final class MainActivity extends Activity {
         if (orientationLock != null) applyRequestedOrientation(orientationLock.currentRequestedOrientation());
     }
 
+    private boolean widePanel() {
+        if (watch || mac || Device.current(this) != Device.PHONE) return false;
+        android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.PREFS, MODE_PRIVATE);
+        return PhoneDisplay.wide(prefs.getString(PhoneDisplay.WIDE, ""), prefs.getInt(PhoneDisplay.WIDE_SCALE, 2)) != null;
+    }
+
     private void applyRequestedOrientation(int orientation) {
         if (watch || mac || isFinishing() || isDestroyed() || isInPictureInPictureMode()) return;
+        // A wide panel is upright in a landscape window, whatever iOS's lock says: the frame is
+        // not turned, and iOS is told the device is held upright.
+        boolean wide = widePanel();
+        if (wide) orientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
         if (orientation != appliedOrientation) {
             appliedOrientation = orientation;
-            panel.setPortraitLocked(orientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            panel.setPortraitLocked(wide || orientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
             setRequestedOrientation(orientation);
         }
     }
