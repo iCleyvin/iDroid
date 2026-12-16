@@ -410,18 +410,13 @@ public final class SettingsActivity extends Activity {
             ui.footer(screen, hint != null ? hint : getString(R.string.display_next_boot));
             // A wide panel takes this window's shape, in points a point a pixel of the host's:
             // the size iOS's text is meant to be read at on a screen of a handheld's density.
-            ui.switchRow(group(null), getString(R.string.phone_wide),
+            LinearLayout widePanel = group(null);
+            ui.switchRow(widePanel, getString(R.string.phone_wide),
                     display.wide ? getString(R.string.phone_wide_on, display.points, display.height / display.scale)
                             : getString(R.string.phone_wide_detail),
                     display.wide,
                     (button, checked) -> {
-                        android.view.View decor = getWindow().getDecorView();
-                        android.graphics.Rect window = new android.graphics.Rect(0, 0, decor.getWidth(), decor.getHeight());
-                        float density = getResources().getDisplayMetrics().density;
-                        // No smaller than density-independent pixels: a dense panel is not 2000 points wide.
-                        float px = Math.max(1f, Math.min(density, window.height() / 480f));
-                        PhoneDisplay wide = checked ? PhoneDisplay.wide(Math.round(window.width() / px),
-                                Math.round(window.height() / px), 2) : null;
+                        PhoneDisplay wide = checked ? widePanel(prefs.getInt(PhoneDisplay.WIDE_HIGH, PhoneDisplay.WIDE_HIGHS[0])) : null;
                         if (checked && wide == null) {
                             hint = getString(R.string.phone_wide_portrait);
                         } else {
@@ -431,6 +426,11 @@ public final class SettingsActivity extends Activity {
                         }
                         render();
                     });
+            // Fewer points are fewer pixels to draw, each thing larger: what a small GPU and a
+            // small screen both want.
+            if (display.wide)
+                row(widePanel, getString(R.string.phone_wide_size), getString(R.string.phone_wide_size_detail),
+                        v -> chooseWide(prefs, display));
             ui.switchRow(group(null), getString(R.string.phone_pixel_perfect),
                     getString(R.string.phone_pixel_perfect_detail),
                     prefs.getBoolean(PhoneDisplay.PIXEL_PERFECT, false),
@@ -887,6 +887,49 @@ public final class SettingsActivity extends Activity {
         }
         ui.choose(getString(zoom ? R.string.phone_zoom : R.string.phone_quality), labels, checked, which -> {
             prefs.edit().putInt(zoom ? PhoneDisplay.WIDTH : PhoneDisplay.SCALE, choices[which]).apply();
+            hint = getString(R.string.phone_next_boot);
+            render();
+        });
+    }
+
+    /**
+     * The wide panel that fills this window at so many points of height: a point a pixel of the
+     * host's at the first choice, more than one below it.
+     */
+    private PhoneDisplay widePanel(int high) {
+        android.view.View decor = getWindow().getDecorView();
+        float density = getResources().getDisplayMetrics().density;
+        // No smaller than density-independent pixels: a dense panel is not 2000 points wide.
+        float px = Math.max(1f, Math.min(density, decor.getHeight() / (float) PhoneDisplay.WIDE_HIGHS[0]));
+        px = Math.max(px, decor.getHeight() / (float) high);
+        return PhoneDisplay.wide(Math.round(decor.getWidth() / px), Math.round(decor.getHeight() / px), 2);
+    }
+
+    private void chooseWide(android.content.SharedPreferences prefs, PhoneDisplay current) {
+        java.util.List<PhoneDisplay> panels = new java.util.ArrayList<>();
+        java.util.List<Integer> highs = new java.util.ArrayList<>();
+        for (int high : PhoneDisplay.WIDE_HIGHS) {
+            PhoneDisplay panel = widePanel(high);
+            if (panel == null || (!panels.isEmpty() && panel.height >= panels.get(panels.size() - 1).height)) continue;
+            panels.add(panel);
+            highs.add(high);
+        }
+        if (panels.isEmpty()) {
+            hint = getString(R.string.phone_wide_portrait);
+            render();
+            return;
+        }
+        String[] labels = new String[panels.size()];
+        int checked = 0;
+        for (int i = 0; i < labels.length; i++) {
+            PhoneDisplay panel = panels.get(i);
+            labels[i] = getString(R.string.phone_wide_on, panel.points, panel.height / panel.scale);
+            if (panel.height == current.height) checked = i;
+        }
+        ui.choose(getString(R.string.phone_wide_size), labels, checked, which -> {
+            PhoneDisplay panel = panels.get(which);
+            prefs.edit().putInt(PhoneDisplay.WIDE_HIGH, highs.get(which))
+                    .putString(PhoneDisplay.WIDE, panel.points + "x" + panel.height / panel.scale).apply();
             hint = getString(R.string.phone_next_boot);
             render();
         });

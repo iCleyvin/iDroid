@@ -11,6 +11,12 @@ final class PhoneDisplay {
      * screen of that shape and stays upright in it (identity::configure_display).
      */
     static final String WIDE = "wide", WIDE_SCALE = "wide-scale";
+    /**
+     * The heights in points a wide panel is offered at, and where the chosen one is kept: the
+     * first is a host pixel a point, the others fewer points, each drawn over more of the host's.
+     */
+    static final String WIDE_HIGH = "wide-high";
+    static final int[] WIDE_HIGHS = {480, 400, 360};
     static final int AUTO = -1;
     static final int[] WIDTHS = {320, 346, 390, 406, 460, 520};
     private final int shortSide, longSide;
